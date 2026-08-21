@@ -15,13 +15,20 @@ A super simple FastAPI application that allows students to view and sign up for 
    pip install fastapi uvicorn
    ```
 
-2. Run the application:
+2. (Optional) Configure an administrator account before starting:
+
+   ```
+   export ADMIN_EMAIL=admin@mergington.edu
+   export ADMIN_PASSWORD='use-a-strong-password'
+   ```
+
+3. Run the application:
 
    ```
    python app.py
    ```
 
-3. Open your browser and go to:
+4. Open your browser and go to:
    - API documentation: http://localhost:8000/docs
    - Alternative documentation: http://localhost:8000/redoc
 
@@ -30,7 +37,12 @@ A super simple FastAPI application that allows students to view and sign up for 
 | Method | Endpoint                                                          | Description                                                         |
 | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
 | GET    | `/activities`                                                     | Get all activities with their details and current participant count |
-| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
+| POST   | `/auth/register`                                                   | Create a student account                                            |
+| POST   | `/auth/login`                                                      | Create an authenticated session                                     |
+| POST   | `/auth/logout`                                                     | End the current session                                             |
+| GET    | `/auth/me`                                                         | Get the current user                                                |
+| POST   | `/activities/{activity_name}/signup`                              | Sign up the authenticated student, or an email as an admin          |
+| DELETE | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Unregister the current student, or any student as an admin        |
 
 ## Data Model
 
@@ -47,4 +59,4 @@ The application uses a simple data model with meaningful identifiers:
    - Name
    - Grade level
 
-All data is stored in memory, which means data will be reset when the server restarts.
+Activity, account, and session data are stored in memory, which means data will be reset when the server restarts. Passwords are stored as salted PBKDF2 hashes and are never returned by the API.

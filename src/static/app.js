@@ -3,6 +3,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const registerForm = document.getElementById("register-form");
+  const loginForm = document.getElementById("login-form");
+  const authStatus = document.getElementById("auth-status");
+  const logoutButton = document.getElementById("logout-button");
+  let token = localStorage.getItem("mergington_access_token");
+
+  function authHeaders() {
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+
+  function showAuthMessage(text, isLoggedIn) {
+    authStatus.textContent = text;
+    registerForm.classList.toggle("hidden", isLoggedIn);
+    loginForm.classList.toggle("hidden", isLoggedIn);
+    logoutButton.classList.toggle("hidden", !isLoggedIn);
+  }
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -80,6 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: authHeaders(),
         }
       );
 
@@ -124,6 +141,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: authHeaders(),
         }
       );
 
@@ -155,6 +173,75 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const response = await fetch("/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: document.getElementById("register-name").value,
+        email: document.getElementById("register-email").value,
+        password: document.getElementById("register-password").value,
+      }),
+    });
+    const result = await response.json();
+    showMessage(result.message || result.detail, response.ok ? "success" : "error");
+    if (response.ok) {
+      document.getElementById("login-email").value = result.email;
+      registerForm.reset();
+      registerForm.classList.add("hidden");
+      loginForm.classList.remove("hidden");
+    }
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const response = await fetch("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: document.getElementById("login-email").value,
+        password: document.getElementById("login-password").value,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      showMessage(result.detail, "error");
+      return;
+    }
+    token = result.access_token;
+    localStorage.setItem("mergington_access_token", token);
+    showAuthMessage(`Logged in as ${result.user.name} (${result.user.role})`, true);
+    loginForm.reset();
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    await fetch("/auth/logout", { method: "POST", headers: authHeaders() });
+    token = null;
+    localStorage.removeItem("mergington_access_token");
+    showAuthMessage("Not logged in", false);
+  });
+
+  async function restoreSession() {
+    if (!token) return;
+    const response = await fetch("/auth/me", { headers: authHeaders() });
+    if (response.ok) {
+      const user = await response.json();
+      showAuthMessage(`Logged in as ${user.name} (${user.role})`, true);
+    } else {
+      token = null;
+      localStorage.removeItem("mergington_access_token");
+    }
+  }
+
+  function showMessage(text, className) {
+    messageDiv.textContent = text;
+    messageDiv.className = className;
+    messageDiv.classList.remove("hidden");
+    setTimeout(() => messageDiv.classList.add("hidden"), 5000);
+  }
+
   // Initialize app
   fetchActivities();
+  restoreSession();
 });
